@@ -114,5 +114,13 @@ these lines would be as follows::
 Blank lines as well as those that begin with ``#`` (for comments, metadata etc)
 are ignored by Linguistica 5.
 
+If a word is on more than one line, its token counts are added up,
+but only one phonemic representation is kept: the last one given.
+To keep different pronunciations of a word apart, give each its own spelling,
+as in ``english-cmudict.dx1``::
+
+   EITHER 285 IY1 DH ER0
+   EITHER(2) 1 AY1 DH ER0
+
 To use Linguistica 5 as a Python library with an in-memory wordlist object,
 the relevant function is :func:`linguistica.from_wordlist` (see :ref:`source`).

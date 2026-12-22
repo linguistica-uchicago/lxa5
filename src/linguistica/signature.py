@@ -35,37 +35,26 @@ def make_stems_to_signatures(
     return stems_to_sigs
 
 
-def check_affix(word: str, affix: str, suffixing: int | bool) -> bool:
-    is_affix: Callable[[str, str], bool]
-    if suffixing:
-        is_affix = lambda word_, affix_: word_.endswith(affix_)  # noqa
-    else:
-        is_affix = lambda word_, affix_: word_.startswith(affix_)  # noqa
-
-    if affix == NULL:
-        affix = ""
-    if is_affix(word, affix):
-        return True
-    else:
-        return False
-
-
 def make_words_to_sigtransforms(
-    words_to_sigs: dict[str, set[Signature]], suffixing: int | bool
+    stems_to_words: dict[str, set[str]],
+    stems_to_sigs: dict[str, set[Signature]],
+    suffixing: int | bool,
 ) -> dict[str, set[SigTransform]]:
     words_to_sigtransforms: dict[str, set[SigTransform]] = dict()
 
-    for word in words_to_sigs.keys():
-        sigs = words_to_sigs[word]
-        sigtransforms = set()
+    # The affix comes from removing the stem. It cannot be inferred from the word
+    # and signature alone: with NULL/s, "walks" ends with both "" and "s".
+    for stem, sigs in stems_to_sigs.items():
+        for word in stems_to_words[stem]:
+            if suffixing:
+                affix = word[len(stem) :]
+            else:
+                affix = word[: len(word) - len(stem)]
 
-        for sig in sigs:
-            for affix in sig:
-                if check_affix(word, affix, suffixing):
-                    sigtransforms.add((sig, affix))
-                    break
-
-        words_to_sigtransforms[word] = sigtransforms
+            if word not in words_to_sigtransforms:
+                words_to_sigtransforms[word] = set()
+            for sig in sigs:
+                words_to_sigtransforms[word].add((sig, affix or NULL))
 
     return words_to_sigtransforms
 

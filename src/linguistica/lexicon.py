@@ -21,10 +21,20 @@ from linguistica.util import (
     SigTransform,
     Trigram,
     double_sorted,
-    fix_punctuations,
     output_latex,
     vprint,
 )
+
+
+def _to_int(parameter: str, value: Any) -> int:
+    """Convert a parameter value (e.g. ``1e6``) to an int if it is a whole number."""
+    try:
+        int_value = int(value)
+    except (TypeError, ValueError, OverflowError):
+        int_value = None
+    if int_value is None or int_value != value:
+        raise ValueError(f"{parameter} must be a whole number -- {value!r}")
+    return int_value
 
 
 class Lexicon:
@@ -84,7 +94,7 @@ class Lexicon:
             if parameter not in PARAMETERS:
                 raise KeyError("unknown parameter -- " + parameter)
             else:
-                temp_parameters[parameter] = cast("int", value)
+                temp_parameters[parameter] = _to_int(parameter, value)
 
         return temp_parameters
 
@@ -97,11 +107,16 @@ class Lexicon:
 
         :param kwargs: keyword arguments for parameters and their new values
         """
+        new_parameters: dict[str, int] = dict()
+
         for parameter, new_value in kwargs.items():
             if parameter not in self.parameters_:
                 raise KeyError("unknown parameter -- " + parameter)
 
-            self.parameters_[parameter] = cast("int", new_value)
+            new_parameters[parameter] = _to_int(parameter, new_value)
+
+        # Only change anything once all of the new values are known to be valid.
+        self.parameters_.update(new_parameters)
 
     def use_default_parameters(self) -> None:
         """Reset parameters to their default values."""
@@ -175,12 +190,14 @@ class Lexicon:
         if self.corpus_object is not None:
             # self.corpus_object is either a list of strings or a long str
             if isinstance(self.corpus_object, list):
-                corpus_str = fix_punctuations(" ".join(self.corpus_object))
+                # Line breaks are not meaningful within a list of word tokens.
+                corpus_str = " ".join(" ".join(self.corpus_object).split())
             elif isinstance(self.corpus_object, str):
-                corpus_str = fix_punctuations(self.corpus_object)
+                corpus_str = self.corpus_object
             else:
                 raise TypeError("corpus object must be either a text or list")
-            self.corpus_file_object = StringIO(corpus_str)
+            # newline=None: recognize all kinds of line breaks, as open() does.
+            self.corpus_file_object = StringIO(corpus_str, newline=None)
         elif self.file_abspath and not self.file_is_wordlist:
             self.corpus_file_object = open(self.file_abspath, encoding=self.encoding)
         else:
@@ -301,7 +318,7 @@ class Lexicon:
         # ----------------------------------------------------------------------
         vprint(verbose, "morphological signature objects")
 
-        fname = "stems_to_words.txt"
+        fname = "stems_to_words_by_count.txt"
         obj = double_sorted(
             self.stems_to_words().items(), key=lambda x: len(x[1]), reverse=True
         )
@@ -335,7 +352,7 @@ class Lexicon:
             obj,
             f_path,
             title="Stems to words " "(alphabetical order of stems)",
-            headers=["Stem", "Word count", "1st 10 words"],
+            headers=["Stem", "Word count", "Words"],
             row_functions=[
                 lambda x: x[0],
                 lambda x: len(x[1]),
@@ -898,7 +915,7 @@ class Lexicon:
         return self._wordlist
 
     def _read_from_wordlist_file_object(self) -> None:
-        word_freq_dict = dict()
+        word_freq_dict: dict[str, int] = dict()
         words_to_phones = dict()
 
         for line in self.wordlist_file_object:
@@ -918,11 +935,14 @@ class Lexicon:
                 freq = 1
 
             phones = line_split[2:]
-            if not phones:
-                phones = list(word)
+            if phones:
+                words_to_phones[word] = phones
+            elif word not in words_to_phones:
+                words_to_phones[word] = list(word)
 
-            word_freq_dict[word] = freq
-            words_to_phones[word] = phones
+            # The same word may be listed more than once, e.g. "Walk" and "walk"
+            # when keep_case is 0.
+            word_freq_dict[word] = word_freq_dict.get(word, 0) + freq
 
         self._word_unigram_counter = word_freq_dict
         self._words_to_phones = words_to_phones
@@ -1058,7 +1078,9 @@ class Lexicon:
         )
 
         self._words_to_sigtransforms = signature.make_words_to_sigtransforms(
-            self._words_to_signatures, self.parameters_["suffixing"]
+            self._stems_to_words,
+            self._stems_to_signatures,
+            self.parameters_["suffixing"],
         )
 
         self._signatures = set(self._signatures_to_stems.keys())
@@ -1184,7 +1206,12 @@ class Lexicon:
         return self._word_dict
 
     def words_to_phones(self) -> dict[str, list[str]] | None:
-        """Return a dict of words with their phones."""
+        """Return a dict of words with their phones.
+
+        This is ``None`` unless the input is a wordlist file.
+        """
+        if self._words_to_phones is None and self.file_is_wordlist:
+            self.word_unigram_counter()  # reads the wordlist file
         return self._words_to_phones
 
     def _make_all_phon_objects(self) -> None:

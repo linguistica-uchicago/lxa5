@@ -639,7 +639,10 @@ class MainWindow(QMainWindow):
         new_display.addWidget(self.sig_to_stems_major_table)
         new_display.addWidget(minor_table_widget_with_title)
         new_display_width = self.majorDisplay.width() / 2
-        new_display.setSizes([new_display_width * 0.4, new_display_width * 0.6])
+        # setSizes requires integers.
+        new_display.setSizes(
+            [int(new_display_width * 0.4), int(new_display_width * 0.6)]
+        )
 
         self.load_main_window(major_display=new_display)
         self.status.clearMessage()

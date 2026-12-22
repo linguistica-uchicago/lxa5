@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "linguistica"
-version = "5.4.0"
+version = "5.4.1"
 description = "Linguistica 5: Unsupervised Learning of Linguistic Structure"
 readme = "README.md"
 requires-python = ">=3.12"

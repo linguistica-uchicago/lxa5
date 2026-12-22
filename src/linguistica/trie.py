@@ -153,6 +153,9 @@ def run(wordlist: list[str], min_stem_length: int = 4) -> tuple[
     dict[str, set[str]],
     dict[str, set[str]],
 ]:
+    # find_breaks() only compares adjacent words, so both wordlists must be in
+    # alphabetical order. The incoming one is typically sorted by frequency.
+    wordlist = sorted(wordlist)
     reversed_wordlist = sorted([x[::-1] for x in wordlist])
 
     # --------------------------------------------------------------------------

@@ -201,7 +201,7 @@ def output_latex(
         for row_func, col_width in zip(row_functions, column_widths):
             row_list.append(str(row_func(row_obj)).ljust(col_width))
 
-            print("{} \\\\".format(" & ".join(row_list)), file=file)
+        print("{} \\\\".format(" & ".join(row_list)), file=file)
 
     print("\\bottomrule", file=file)
     print("\\end{tabular}\n", file=file)

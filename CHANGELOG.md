@@ -1,6 +1,44 @@
 Change log
 ==========
 
+v5.4.1 (2026-12-22)
+-------------------
+
+* **Bug fixes.**
+
+  * Fixed incorrect results from `broken_words_left_to_right` and `successors`.
+    `broken_words_right_to_left` and `predecessors` were not affected.
+  * Fixed incorrect affixes from `words_to_sigtransforms`, which often gave
+    `NULL` for words with an overt affix. The signatures themselves were correct.
+  * Fixed `words_to_neighbors` and `neighbor_graph` for small corpora. Some words
+    were missing, which also made `output_all_results` and the CLI crash with a
+    `KeyError`, or had arbitrary neighbors, and very small corpora raised an
+    error. Neighbors are now only chosen among words that are connected, directly
+    or through other words, by shared contexts. Words that share no contexts with
+    any other word have an empty list of neighbors, and are not in the graph.
+  * The parameter `n_eigenvectors` now has an effect above 6.
+    Eigenvectors are also computed with a more reliable method,
+    which is slower if `max_word_types` is set to several thousand or more.
+    For small corpora, the number of eigenvectors used can differ from `n_eigenvectors`.
+  * Parameter values must now be whole numbers. A value such as `1e6` is converted
+    to an integer, and one such as `2.5` raises a `ValueError`.
+  * `max_word_tokens` is now an exact limit. Previously, reading only stopped at
+    the end of a line, so that `read_corpus` could go over the limit and
+    `from_corpus` ignored it altogether.
+  * `from_corpus` no longer counts word bigrams and trigrams across line breaks,
+    consistent with `read_corpus`.
+  * `read_wordlist` now sums the counts of a word listed more than once
+    (including words that differ only in case, with the default `keep_case=0`)
+    instead of using only the last count.
+  * `words_to_phones` no longer returns `None` for a wordlist file when called
+    before other methods.
+  * Fixed the output files from `output_all_results` and the CLI, in which every
+    table row was printed multiple times, once for each column.
+  * `output_all_results` and the CLI now write stems sorted by word count to
+    `stems_to_words_by_count.txt`. Previously, this table was overwritten by the
+    alphabetical one in `stems_to_words.txt`.
+  * Fixed a crash in the GUI when clicking a signature to show its stems.
+
 v5.4.0 (2026-12-22)
 -------------------
 

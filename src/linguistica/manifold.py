@@ -3,8 +3,8 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any
 
-from scipy import sparse, spatial
-from scipy.sparse import linalg
+from scipy import linalg, sparse, spatial
+from scipy.sparse import csgraph
 import numpy as np
 import networkx as nx
 
@@ -166,20 +166,36 @@ def compute_laplacian(diameter: np.ndarray, incidence_graph: np.ndarray) -> np.n
     return laplacian
 
 
-def compute_eigenvectors(laplacian: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    # csr_matrix in scipy means compressed matrix
-    laplacian_sparse = sparse.csr_matrix(laplacian)
+def compute_eigenvectors(
+    laplacian: np.ndarray, n_eigenvectors: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Compute the eigenvectors with the largest eigenvalues.
 
-    # linalg is the linear algebra module in scipy.sparse
-    # eigs takes a matrix and
-    # returns (array of eigenvalues, array of eigenvectors).
-    # A fixed start vector v0 makes ARPACK deterministic across runs
-    # (its default is a random vector). The laplacian is real and symmetric,
-    # so we discard the (numerically negligible) imaginary parts that eigs
-    # returns -- newer scipy's pdist rejects complex input outright.
-    n = laplacian_sparse.shape[0]
-    eigenvalues, eigenvectors = linalg.eigs(laplacian_sparse, v0=np.ones(n))
-    return np.real(eigenvalues), np.real(eigenvectors)
+    Their number can differ from *n_eigenvectors* in two cases, both of which are
+    typical of small corpora only:
+
+    * Only eigenvalues above 1 are used. The others do not reflect that words share
+      contexts, and would set apart words with the same contexts.
+    * If the last eigenvalue is repeated, the eigenvectors for all of its copies
+      are included, because any subset of them would be arbitrary.
+
+    :param laplacian: laplacian of at least two words, all connected by shared
+        contexts. Its largest eigenvalue is always 2.
+    """
+    if n_eigenvectors < 1:
+        raise ValueError(f"n_eigenvectors must be at least 1 -- {n_eigenvectors}")
+
+    # The laplacian is real and symmetric, with no negative eigenvalues.
+    # We do not use a sparse solver (eigs or eigsh in scipy.sparse.linalg), because
+    # it can miss copies of a repeated eigenvalue.
+    tolerance = 1e-8
+    n = laplacian.shape[0]
+    all_eigenvalues = linalg.eigvalsh(laplacian)  # in ascending order
+    last_eigenvalue = all_eigenvalues[max(n - n_eigenvectors, 0)]
+    minimum = max(last_eigenvalue - tolerance, 1 + tolerance)
+    first = int(np.searchsorted(all_eigenvalues, minimum))
+    eigenvalues, eigenvectors = linalg.eigh(laplacian, subset_by_index=[first, n - 1])
+    return eigenvalues, eigenvectors
 
 
 def compute_words_distance(coordinates: np.ndarray) -> np.ndarray:
@@ -190,7 +206,15 @@ def compute_words_distance(coordinates: np.ndarray) -> np.ndarray:
 def compute_closest_neighbors(
     word_distances: np.ndarray, n_neighbors: int
 ) -> np.ndarray:
-    sorted_neighbors = word_distances.argsort()
+    # Remove rounding errors, so that ties are recognized on all platforms.
+    word_distances = word_distances.round(12)
+
+    # Each word must come first in its own row, even if other words are also at
+    # distance zero.
+    np.fill_diagonal(word_distances, -1)
+
+    # A stable sort makes the order of tied neighbors deterministic.
+    sorted_neighbors = word_distances.argsort(kind="stable")
     # indices of sorted rows, low to high
 
     # truncate columns at n_neighbors + 1
@@ -239,8 +263,18 @@ def run(
     )
 
     # computing shared context master matrix
-    shared_context_matrix = context_array.dot(context_array.T).todense()
+    shared_context_matrix_sparse = context_array.dot(context_array.T)
     del context_array
+
+    # Group the words that are connected, directly or through other words, by
+    # shared contexts. Large corpora typically have one group with all the words.
+    # Small corpora have several, as well as words on their own.
+    n_groups, group_labels = csgraph.connected_components(
+        shared_context_matrix_sparse, directed=False
+    )
+
+    shared_context_matrix = shared_context_matrix_sparse.todense()
+    del shared_context_matrix_sparse
 
     # computing diameter
     diameter = normalize(n_words, shared_context_matrix)
@@ -254,27 +288,30 @@ def run(
     del diameter
     del incidence_graph
 
-    # computing eigenvectors and eigenvalues
-    eigenvalues, eigenvectors = compute_eigenvectors(laplacian_matrix)
-    del laplacian_matrix
+    words_to_neighbors: dict[str, list[str]] = {word: [] for word in wordlist}
 
-    # computing distances between words
-    # take first N columns of eigenvector matrix
-    coordinates = eigenvectors[:, :n_eigenvectors]
-    word_distances = compute_words_distance(coordinates)
-    del coordinates
-    del eigenvalues
+    # Neighbors only come from the same group, because there is no basis for
+    # comparing words from different groups. A word on its own has no neighbors.
+    for group_label in range(n_groups):
+        word_indices = np.flatnonzero(group_labels == group_label)
+        if len(word_indices) < 2:
+            continue
 
-    # computing nearest neighbors now
-    nearest_neighbors = compute_closest_neighbors(word_distances, n_neighbors)
+        # computing eigenvectors
+        _, eigenvectors = compute_eigenvectors(
+            laplacian_matrix[np.ix_(word_indices, word_indices)], n_eigenvectors
+        )
 
-    words_to_neighbors: dict[str, list[str]] = dict()
+        # computing distances between words
+        word_distances = compute_words_distance(eigenvectors)
 
-    for i in range(len(wordlist)):
-        line = nearest_neighbors[i]
-        word_idx, neighbors_idx = line[0], line[1:]
-        word = wordlist[word_idx]
-        neighbors = [wordlist[idx] for idx in neighbors_idx]
-        words_to_neighbors[word] = neighbors
+        # computing nearest neighbors now
+        nearest_neighbors = compute_closest_neighbors(word_distances, n_neighbors)
+
+        for line in word_indices[nearest_neighbors]:
+            word_idx, neighbors_idx = line[0], line[1:]
+            words_to_neighbors[wordlist[word_idx]] = [
+                wordlist[idx] for idx in neighbors_idx
+            ]
 
     return words_to_neighbors, words_to_contexts, contexts_to_words

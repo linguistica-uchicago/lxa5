@@ -19,7 +19,7 @@ options::
     linguistica cli
 
     ================================================================
-    Welcome to Linguistica 5.4.0!
+    Welcome to Linguistica 5.4.1!
     ================================================================
 
     Are you using a wordlist file? [N/y] n
@@ -69,7 +69,7 @@ options::
         word_bigrams.txt
         word_trigrams.txt
     morphological signature objects
-        stems_to_words.txt
+        stems_to_words_by_count.txt
         stems_to_words.txt
         signatures_to_stems.txt
         signatures_to_stems_truncated.txt

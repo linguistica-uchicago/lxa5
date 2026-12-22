@@ -19,7 +19,7 @@ def run(
     current_word_token_count = 0
 
     for line in corpus_file_object:
-        if max_word_tokens and current_word_token_count > max_word_tokens:
+        if max_word_tokens and current_word_token_count >= max_word_tokens:
             break
 
         line = fix_punctuations(line).strip()
@@ -28,6 +28,8 @@ def run(
             line = line.lower()
 
         words = line.split()
+        if max_word_tokens:
+            words = words[: max_word_tokens - current_word_token_count]
         if not words:
             continue
 

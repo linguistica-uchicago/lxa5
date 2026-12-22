@@ -60,9 +60,63 @@ def test_from_wordlist_dict_keep_case():
     assert lxa_object.wordlist() == ["jumps", "Walk", "walk"]
 
 
+def test_read_wordlist_repeated_words(tmp_path):
+    wordlist_file = tmp_path / "wordlist.txt"
+    wordlist_file.write_text("Walk 3 W AO1 K\nwalk 4 W AO1 K\njump\n")
+
+    lxa_object = read_wordlist(wordlist_file)
+    assert lxa_object.word_unigram_counter() == {"walk": 7, "jump": 1}
+    assert lxa_object.wordlist() == ["walk", "jump"]
+
+    lxa_object = read_wordlist(wordlist_file, keep_case=1)
+    assert lxa_object.word_unigram_counter() == {"Walk": 3, "walk": 4, "jump": 1}
+
+
+def test_read_wordlist_repeated_words_phones(tmp_path):
+    # Letters are only a fallback for words with no phones given on any line.
+    wordlist_file = tmp_path / "wordlist.txt"
+    wordlist_file.write_text("walk 3 W AO1 K\nWalk 4\nJump\njump 2 JH AH1 M P\nhi\n")
+    assert read_wordlist(wordlist_file).words_to_phones() == {
+        "walk": ["W", "AO1", "K"],
+        "jump": ["JH", "AH1", "M", "P"],
+        "hi": ["h", "i"],
+    }
+
+
+def test_words_to_phones_before_other_methods(tmp_path):
+    wordlist_file = tmp_path / "wordlist.txt"
+    wordlist_file.write_text("walk 3 W AO1 K\njump\n")
+    assert read_wordlist(wordlist_file).words_to_phones() == {
+        "walk": ["W", "AO1", "K"],
+        "jump": ["j", "u", "m", "p"],
+    }
+
+
 def test_change_parameters():
     test_object = read_corpus(corpus_path)
     assert test_object.change_parameters(min_stem_length=4) is None
+
+
+def test_parameters_whole_numbers():
+    lxa_object = from_corpus("a b c", max_word_tokens=2.0, suffixing=True)
+    lxa_object.change_parameters(n_eigenvectors=6.0)
+    parameters = lxa_object.parameters()
+    for name in ("max_word_tokens", "suffixing", "n_eigenvectors"):
+        assert type(parameters[name]) is int
+    assert lxa_object.number_of_word_tokens() == 2
+
+
+@pytest.mark.parametrize("value", [2.5, "6", float("inf"), float("nan"), None])
+def test_parameters_not_whole_numbers(value):
+    with pytest.raises(ValueError, match="max_word_tokens must be a whole number"):
+        from_corpus("a b c", max_word_tokens=value)
+
+    # If any value is invalid, no parameters are changed.
+    lxa_object = from_corpus("a b c")
+    parameters = dict(lxa_object.parameters())
+    with pytest.raises(ValueError, match="max_word_tokens must be a whole number"):
+        lxa_object.change_parameters(n_neighbors=5, max_word_tokens=value)
+    assert lxa_object.parameters() == parameters
 
 
 def test_use_default_parameters():
