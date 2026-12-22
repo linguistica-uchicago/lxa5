@@ -19,7 +19,7 @@ options::
     linguistica cli
 
     ================================================================
-    Welcome to Linguistica 5.3.0!
+    Welcome to Linguistica 5.4.0!
     ================================================================
 
     Are you using a wordlist file? [N/y] n

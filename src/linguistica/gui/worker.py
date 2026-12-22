@@ -33,7 +33,7 @@ class LinguisticaWorker(QThread):
         # progress dialog label text and progress bar
 
         self.progress_signal.emit("Extracting word ngrams...", 0)
-        self.lexicon.run_phon_module(verbose=True)
+        self.lexicon.run_ngram_module(verbose=True)
 
         self.progress_signal.emit("Computing morphological signatures...", 20)
         self.lexicon.run_signature_module(verbose=True)

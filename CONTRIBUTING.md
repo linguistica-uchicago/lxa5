@@ -181,7 +181,7 @@ All packaging metadata and dependencies live in a single `pyproject.toml`
 Tooling is grouped into optional-dependency *extras* under
 `[project.optional-dependencies]`:
 
-  * `dev` -- `black`, `flake8`, `pytest`, `pytest-cov`
+  * `dev` -- `black`, `flake8`, `mypy`, `pytest`, `pytest-cov`
     (running the tests and code-quality checks)
   * `docs` -- `Sphinx` and `sphinx_rtd_theme` (building this documentation)
   * `gui` -- `PyQt5` and `PyQtWebEngine` (the optional graphical interface)
@@ -209,9 +209,10 @@ The code is auto-formatted with `black` and linted with `flake8` for
 maintaining high code quality. Essentially, no style violations are allowed --
 not even trailing whitespace or extra empty lines. Run them with
 `$ uv run black src tests` and `$ uv run flake8 src tests`. If you see no
-terminal output from flake8, it means everything is compliant. Note that the
-CI build tests also run black `--check` and flake8. Do not try to work
-around the robots!
+terminal output from flake8, it means everything is compliant.
+The non-GUI library code is type-annotated and checked with `mypy`:
+`$ uv run mypy src/linguistica`. Note that the CI build tests also run black
+`--check`, flake8, and mypy. Do not try to work around the robots!
 
 ## Continuous integration
 
@@ -220,13 +221,14 @@ for automatically
 running build tests on every push and pull request. The configuration is in
 `.github/workflows/python.yml`, which defines four jobs:
 
-  * `lint` -- checks formatting with black `--check` and lints with flake8
+  * `lint` -- checks formatting with black `--check`, lints with flake8, and
+    type-checks with mypy
   * `test` -- installs the library and runs the test suite across a matrix of
     supported Python versions
   * `gui` -- a headless smoke test of the PyQt5 graphical interface
   * `build` -- builds the sdist/wheel and validates them with `twine check`
 
-Build tests are run for all supported Python versions (3.12, 3.13, and 3.14).
+Build tests are run for all supported Python versions (3.12, 3.13, 3.14, and 3.15).
 
 ## `pyproject.toml`
 
@@ -322,8 +324,9 @@ in that case, you are on your own and you know what you are doing.
       coding conventions exist precisely because we would like to schedule
       exactly no time for discussing things like "how to name variables",
       "whether space is needed" and so on for coding.
-      The code is auto-formatted with `black` and linted with `flake8`
-      (both gated in CI), so most style questions are settled mechanically.
+      The code is auto-formatted with `black`, linted with `flake8`,
+      and type-checked with `mypy` (all gated in CI), so most style
+      questions are settled mechanically.
       There are also excellent IDEs such as [VS Code](https://code.visualstudio.com/)
       for maintaining Python
       projects at a high level of quality.
@@ -370,7 +373,7 @@ in that case, you are on your own and you know what you are doing.
    (development) mode -- changes in the source code are immediately effective,
    with no need to uninstall and reinstall to try out new code.
    The `[dev]` extra additionally pulls in the tooling for running the tests
-   and code-quality checks (`pytest`, `pytest-cov`, `black`, `flake8`).
+   and code-quality checks (`pytest`, `pytest-cov`, `black`, `flake8`, `mypy`).
    Run subsequent Python commands through `uv run` (e.g. `uv run pytest`)
    so they use this environment.
 
@@ -462,11 +465,12 @@ you are now (almost) ready to do awesome work!
       $ uv run pytest -vv --cov linguistica tests
       ```
 
-      Make sure the code is formatted and PEP8 compliant:
+      Make sure the code is formatted, PEP8 compliant, and type-checked:
 
       ```
       $ uv run black src tests
       $ uv run flake8 src tests
+      $ uv run mypy src/linguistica
       ```
 
 6. **Push your changes to your fork on GitHub.**

@@ -1,6 +1,22 @@
 Change log
 ==========
 
+v5.4.0 (2026-12-22)
+-------------------
+
+* **Python support.** Added support for Python 3.15.
+
+* **Bug fixes.**
+
+  * `from_wordlist` no longer raises a `ValueError` when given a dict of words
+    to counts with the default `keep_case=0`. Counts of words that differ only
+    in case are now summed, as intended.
+  * The GUI now runs the ngram module at the "Extracting word ngrams..." step,
+    where it previously ran the phonology module twice.
+
+* **Documentation.** Refreshed the pinned dependencies for the Read the Docs
+  build, and documented the mypy type check in `CONTRIBUTING.md`.
+
 v5.3.0 (2026-06-09)
 -------------------
 

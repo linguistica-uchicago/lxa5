@@ -10,6 +10,8 @@ of linguistic structure.
 
 Full documentation: https://linguistica.readthedocs.io/
 
+Web version (no installation needed): https://jacksonllee.com/linguistica5
+
 Apart from being a Python library, Linguistica 5 provides two additional
 interfaces: (i) graphical user interface; (ii) command line interface.
 

@@ -128,7 +128,7 @@ class Lexicon:
                 if self.parameters_["keep_case"]:
                     word_count_dict = wl_dict
                 else:
-                    for word, count in cast("Iterable[tuple[str, int]]", wl_dict):
+                    for word, count in wl_dict.items():
                         word = word.lower()
                         if word not in word_count_dict:
                             word_count_dict[word] = 0

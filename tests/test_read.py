@@ -48,6 +48,18 @@ def test_from_wordlist():
     assert isinstance(from_wordlist(wordlist), Lexicon)
 
 
+def test_from_wordlist_dict_merges_case():
+    lxa_object = from_wordlist({"walk": 3, "Walk": 4, "jumps": 5})
+    assert lxa_object.word_unigram_counter() == {"walk": 7, "jumps": 5}
+    assert lxa_object.wordlist() == ["walk", "jumps"]
+
+
+def test_from_wordlist_dict_keep_case():
+    lxa_object = from_wordlist({"walk": 3, "Walk": 4, "jumps": 5}, keep_case=1)
+    assert lxa_object.word_unigram_counter() == {"walk": 3, "Walk": 4, "jumps": 5}
+    assert lxa_object.wordlist() == ["jumps", "Walk", "walk"]
+
+
 def test_change_parameters():
     test_object = read_corpus(corpus_path)
     assert test_object.change_parameters(min_stem_length=4) is None

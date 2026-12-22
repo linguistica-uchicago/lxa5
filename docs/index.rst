@@ -23,6 +23,9 @@ Linguistica 5 is available in three modes:
 
 The GUI and CLI modes use the Python library as the backend.
 
+There is also a `web version <https://jacksonllee.com/linguistica5>`_,
+with no installation needed.
+
 
 .. image:: gui_manifold.png
 
